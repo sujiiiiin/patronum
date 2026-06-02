@@ -18,13 +18,16 @@ fi
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo "  🖥️  电脑端展示:   http://$IP:3000"
+echo "                   (或直接用浏览器打开 display/index.html)"
+echo ""
 if [ "$HAS_CERT" -eq 1 ]; then
-  echo "  🔒 手机端(HTTPS): https://$IP:8443"
-  echo "  📱 手机端(HTTP):  http://$IP:8080  (备用)"
+  echo "  🔒 手机端(HTTPS): https://$IP:8443  ← 推荐"
+  echo "  📱 手机端(HTTP):  http://$IP:8080   (备用)"
 else
   echo "  📱 手机端(HTTP):  http://$IP:8080"
 fi
-echo "  🖥️  展示页面:      file://$(cd "$(dirname "$0")" && pwd)/display/index.html"
+echo ""
 if [ "$HAS_CERT" -eq 1 ]; then
   echo "  🔌 WebSocket:     wss://$IP:8765"
 else
@@ -43,8 +46,12 @@ echo ""
 
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-# 启动 WebSocket 服务器（自动检测证书，有则启用 WSS）
+# 启动 Display 页面 HTTP 服务
 cd "$BASE_DIR/server"
+python3 display_server.py &
+DISPLAY_PID=$!
+
+# 启动 WebSocket 服务器（自动检测证书，有则启用 WSS）
 python3 server.py &
 SERVER_PID=$!
 
@@ -64,7 +71,7 @@ fi
 cleanup() {
     echo ""
     echo "🛑 停止服务..."
-    kill $SERVER_PID $HTTP_PID 2>/dev/null || true
+    kill $DISPLAY_PID $SERVER_PID $HTTP_PID 2>/dev/null || true
     if [ "$HAS_CERT" -eq 1 ]; then
       kill $HTTPS_PID 2>/dev/null || true
     fi

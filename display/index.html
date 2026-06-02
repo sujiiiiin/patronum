@@ -45,7 +45,10 @@
     window.addEventListener('resize', resize);
 
     // ── WebSocket 连接 ─────────────────────
-    const WS_URL = `ws://${location.hostname}:8765/display`;
+    // file:// 协议下 hostname 为空，回退到 localhost
+    const WS_HOST = location.hostname || 'localhost';
+    const WS_PROTOCOL = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const WS_URL = `${WS_PROTOCOL}//${WS_HOST}:8765/display`;
     const connStatus = document.getElementById('connStatus');
     let ws;
 
@@ -80,9 +83,10 @@
         setTimeout(connect, 3000);
       };
 
-      ws.onerror = () => {
+      ws.onerror = (e) => {
         connStatus.textContent = '连接错误';
         connStatus.className = 'conn-err';
+        console.error('WebSocket 错误:', e);
       };
     }
 
