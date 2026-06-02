@@ -1,0 +1,121 @@
+/* Expecto Patronum - Display Styles */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050508;
+  font-family: 'Georgia', 'Times New Roman', serif;
+}
+
+#canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+/* 咒语文字特效层 */
+#spell-text {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  pointer-events: none;
+  text-align: center;
+  opacity: 0;
+  transition: none;
+}
+
+#spell-text.show {
+  animation: spellReveal 2.5s ease-out forwards;
+}
+
+#spell-text .title {
+  font-size: clamp(32px, 6vw, 80px);
+  font-weight: 400;
+  letter-spacing: 6px;
+  text-shadow: 0 0 20px currentColor, 0 0 60px currentColor;
+  white-space: nowrap;
+}
+
+#spell-text .subtitle {
+  font-size: clamp(12px, 2vw, 18px);
+  margin-top: 12px;
+  letter-spacing: 4px;
+  opacity: 0.7;
+}
+
+@keyframes spellReveal {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+    filter: blur(8px);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    filter: blur(0);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.05);
+    filter: blur(4px);
+  }
+}
+
+/* 调试面板 */
+#debug {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-family: 'SF Mono', Monaco, monospace;
+  font-size: 11px;
+  color: #666;
+  line-height: 1.8;
+  backdrop-filter: blur(8px);
+  min-width: 180px;
+}
+
+#debug span {
+  color: #aaa;
+  float: right;
+  margin-left: 16px;
+}
+
+#debug .conn-ok { color: #4ade80; }
+#debug .conn-warn { color: #fbbf24; }
+#debug .conn-err { color: #ef4444; }
+
+/* 屏幕边缘发光晕染（咒语触发时动态添加） */
+.screen-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  box-shadow: inset 0 0 120px 40px var(--glow-color, rgba(255,255,255,0));
+}
+
+.screen-glow.active {
+  opacity: 1;
+}

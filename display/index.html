@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expecto Patronum - 魔法视界</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="screen-glow" class="screen-glow"></div>
+  <div id="spell-text"></div>
+
+  <div id="debug">
+    <div>WebSocket <span id="connStatus" class="conn-warn">连接中...</span></div>
+    <div>alpha <span id="dbgAlpha">-</span></div>
+    <div>beta <span id="dbgBeta">-</span></div>
+    <div>gamma <span id="dbgGamma">-</span></div>
+    <div>粒子数 <span id="dbgCount">0</span></div>
+    <div style="margin-top:8px; border-top:1px solid rgba(255,255,255,0.06); padding-top:8px;">
+      键盘调试: <span style="color:#888; float:none;">1 Lumos / 2 Expecto / 3 Wingardium</span>
+    </div>
+  </div>
+
+  <script src="particles.js"></script>
+  <script src="spells.js"></script>
+  <script>
+
+    // ── Canvas 初始化 ──────────────────────
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * window.devicePixelRatio;
+      canvas.height = height * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      ps.resize(width, height);
+    }
+
+    const ps = new ParticleSystemLibs.ParticleSystem(canvas);
+    resize();
+    window.addEventListener('resize', resize);
+
+    // ── WebSocket 连接 ─────────────────────
+    const WS_URL = `ws://${location.hostname}:8765/display`;
+    const connStatus = document.getElementById('connStatus');
+    let ws;
+
+    function connect() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        connStatus.textContent = '已连接';
+        connStatus.className = 'conn-ok';
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'motion') {
+            document.getElementById('dbgAlpha').textContent = data.alpha?.toFixed(1) ?? '-';
+            document.getElementById('dbgBeta').textContent = data.beta?.toFixed(1) ?? '-';
+            document.getElementById('dbgGamma').textContent = data.gamma?.toFixed(1) ?? '-';
+
+            if (data.spell) {
+              SpellEffects.triggerSpell(data.spell, ps, width, height);
+            }
+          }
+        } catch (e) {
+          console.error('WS消息解析失败:', e);
+        }
+      };
+
+      ws.onclose = () => {
+        connStatus.textContent = '已断开，重连中...';
+        connStatus.className = 'conn-err';
+        setTimeout(connect, 3000);
+      };
+
+      ws.onerror = () => {
+        connStatus.textContent = '连接错误';
+        connStatus.className = 'conn-err';
+      };
+    }
+
+    connect();
+
+    // ── 键盘调试（脱离硬件测试特效）──────────
+    window.addEventListener('keydown', (e) => {
+      switch (e.key) {
+        case '1': SpellEffects.triggerSpell('Lumos', ps, width, height); break;
+        case '2': SpellEffects.triggerSpell('Expecto Patronum', ps, width, height); break;
+        case '3': SpellEffects.triggerSpell('Wingardium Leviosa', ps, width, height); break;
+      }
+    });
+
+    // ── 渲染循环 ───────────────────────────
+    function loop() {
+      ctx.fillStyle = 'rgba(5, 5, 8, 0.25)'; // 拖尾效果
+      ctx.fillRect(0, 0, width, height);
+
+      ps.update();
+      ps.draw();
+
+      document.getElementById('dbgCount').textContent = ps.particles.length;
+
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>

@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>🪄 Expecto Patronum - 魔法杖</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a12;
+      color: #e0d8c8;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+      padding: 24px;
+    }
+    .wand-icon {
+      font-size: 72px;
+      margin-bottom: 16px;
+      filter: drop-shadow(0 0 12px rgba(192, 168, 112, 0.4));
+    }
+    h1 {
+      font-size: 22px;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+      color: #c8b898;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 32px;
+      text-align: center;
+      line-height: 1.6;
+    }
+    .btn {
+      background: linear-gradient(135deg, #2a2038, #1a1528);
+      border: 1px solid #4a3a68;
+      color: #c8b898;
+      padding: 14px 36px;
+      border-radius: 28px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 20px rgba(74, 58, 104, 0.3);
+    }
+    .btn:hover {
+      border-color: #7a6aa8;
+      box-shadow: 0 4px 28px rgba(122, 106, 168, 0.5);
+      transform: translateY(-1px);
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 28px;
+      font-size: 13px;
+      color: #555;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #444;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .status-dot.connected { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    .status-dot.error { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .status-dot.pending { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    .data-panel {
+      margin-top: 20px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 16px 20px;
+      width: 100%;
+      max-width: 320px;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 12px;
+      color: #777;
+      line-height: 1.8;
+    }
+    .data-panel span {
+      color: #aaa;
+      float: right;
+      margin-left: 16px;
+    }
+    .hidden { display: none; }
+    .error-box {
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      border-radius: 10px;
+      color: #ef4444;
+      font-size: 12px;
+      line-height: 1.6;
+      max-width: 320px;
+      width: 100%;
+      text-align: left;
+    }
+    .error-box.hidden { display: none; }
+    .hint-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: rgba(251, 191, 36, 0.06);
+      border: 1px solid rgba(251, 191, 36, 0.15);
+      border-radius: 10px;
+      color: #d4a030;
+      font-size: 11px;
+      line-height: 1.6;
+      max-width: 320px;
+      width: 100%;
+      text-align: left;
+    }
+    .hint-box.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wand-icon">🪄</div>
+  <h1>EXPECTO PATRONUM</h1>
+  <p class="subtitle">
+    将手机视为魔法杖<br>
+    挥动手腕以施放咒语
+  </p>
+
+  <button class="btn" id="startBtn">开启传感器</button>
+
+  <div class="status">
+    <div>
+      <span class="status-dot" id="wsDot"></span>
+      <span id="wsStatus">未连接</span>
+    </div>
+    <div>
+      <span class="status-dot" id="sensorDot"></span>
+      <span id="sensorStatus">传感器未启动</span>
+    </div>
+  </div>
+
+  <div class="data-panel hidden" id="dataPanel">
+    <div>alpha (水平旋转)<span id="valAlpha">-</span></div>
+    <div>beta (前后倾斜)<span id="valBeta">-</span></div>
+    <div>gamma (左右倾斜)<span id="valGamma">-</span></div>
+    <div style="margin-top:6px; border-top:1px solid rgba(255,255,255,0.04); padding-top:6px; color:#555;">
+      帧率<span id="valFps">-</span>
+    </div>
+  </div>
+
+  <div class="error-box hidden" id="errorBox"></div>
+  <div class="hint-box hidden" id="hintBox"></div>
+
+  <script>
+    // ── 配置 ───────────────────────────
+    const WS_HOST = location.hostname.replace(/:\d+$/, '');
+    const WS_PORT = 8765;
+    const WS_PROTOCOL = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const WS_URL = `${WS_PROTOCOL}//${WS_HOST}:${WS_PORT}/phone`;
+
+    const startBtn = document.getElementById('startBtn');
+    const wsDot = document.getElementById('wsDot');
+    const wsStatus = document.getElementById('wsStatus');
+    const sensorDot = document.getElementById('sensorDot');
+    const sensorStatus = document.getElementById('sensorStatus');
+    const dataPanel = document.getElementById('dataPanel');
+    const valAlpha = document.getElementById('valAlpha');
+    const valBeta = document.getElementById('valBeta');
+    const valGamma = document.getElementById('valGamma');
+    const valFps = document.getElementById('valFps');
+    const errorBox = document.getElementById('errorBox');
+    const hintBox = document.getElementById('hintBox');
+
+    let ws = null;
+    let sending = false;
+    let lastSend = 0;
+    const SEND_INTERVAL = 16; // ~60Hz
+    let frameCount = 0;
+    let lastFpsTime = 0;
+    let sensorStarted = false;
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove('hidden');
+    }
+    function hideError() {
+      errorBox.classList.add('hidden');
+    }
+    function showHint(msg) {
+      hintBox.textContent = msg;
+      hintBox.classList.remove('hidden');
+    }
+    function hideHint() {
+      hintBox.classList.add('hidden');
+    }
+
+    // ── 连接 WebSocket ─────────────────
+    function connectWS() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        wsDot.classList.add('connected');
+        wsStatus.textContent = '已连接';
+      };
+
+      ws.onclose = () => {
+        wsDot.classList.remove('connected');
+        wsStatus.textContent = '已断开，5秒后重连...';
+        setTimeout(connectWS, 5000);
+      };
+
+      ws.onerror = () => {
+        wsDot.classList.add('error');
+        wsStatus.textContent = '连接失败';
+      };
+    }
+
+    connectWS();
+
+    // ── 检测是否需要请求权限 ───────────
+    function needsPermission() {
+      return typeof DeviceOrientationEvent !== 'undefined' &&
+             typeof DeviceOrientationEvent.requestPermission === 'function';
+    }
+
+    // ── 请求传感器权限 ─────────────────
+    async function requestSensorPermission() {
+      // iOS 13+ / iPadOS 需要显式请求权限
+      const requests = [];
+
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function') {
+        requests.push(
+          DeviceOrientationEvent.requestPermission().catch(e => {
+            console.error('DeviceOrientation 权限请求失败:', e);
+            return 'denied';
+          })
+        );
+      }
+
+      if (typeof DeviceMotionEvent !== 'undefined' &&
+          typeof DeviceMotionEvent.requestPermission === 'function') {
+        requests.push(
+          DeviceMotionEvent.requestPermission().catch(e => {
+            console.error('DeviceMotion 权限请求失败:', e);
+            return 'denied';
+          })
+        );
+      }
+
+      if (requests.length === 0) {
+        // Android / 旧 iOS 无需请求
+        return true;
+      }
+
+      const results = await Promise.all(requests);
+      return results.every(r => r === 'granted');
+    }
+
+    // ── 启动传感器 ─────────────────────
+    async function startSensors() {
+      hideError();
+      hideHint();
+      sensorDot.className = 'status-dot pending';
+      sensorStatus.textContent = '请求权限中...';
+
+      try {
+        const permitted = await requestSensorPermission();
+        if (!permitted) {
+          sensorDot.className = 'status-dot error';
+          sensorStatus.textContent = '权限被拒绝';
+          showError('传感器权限被拒绝。请在系统设置中允许此网站访问「运动与方向」。');
+          return;
+        }
+      } catch (e) {
+        console.error('权限请求异常:', e);
+        sensorDot.className = 'status-dot error';
+        sensorStatus.textContent = '权限请求失败';
+        showError('无法请求传感器权限：' + e.message);
+        return;
+      }
+
+      // 添加事件监听器
+      window.addEventListener('deviceorientation', onOrientation);
+      window.addEventListener('devicemotion', onMotion);
+
+      // 给一个短暂的缓冲，等待第一个事件到来
+      sensorStarted = true;
+      startBtn.textContent = '等待数据中...';
+      startBtn.disabled = true;
+
+      // 2 秒后检查是否收到数据
+      setTimeout(() => {
+        if (!sending) {
+          sensorDot.className = 'status-dot error';
+          sensorStatus.textContent = '无传感器数据';
+          showError(
+            '未检测到陀螺仪数据。可能原因：\n' +
+            '• iOS：设置 → Safari → 运动与方向访问 → 开启\n' +
+            '• 部分设备不支持 DeviceOrientation API\n' +
+            '• 请确保通过 HTTPS 或 localhost 访问'
+          );
+          startBtn.textContent = '重试';
+          startBtn.disabled = false;
+        }
+      }, 2500);
+    }
+
+    function onOrientation(event) {
+      const alpha = event.alpha ?? null;
+      const beta = event.beta ?? null;
+      const gamma = event.gamma ?? null;
+
+      // 如果三个值都是 null，说明事件触发了但没有数据
+      if (alpha === null && beta === null && gamma === null) {
+        return;
+      }
+
+      if (!sending) {
+        sending = true;
+        startBtn.textContent = '传感器运行中';
+        startBtn.disabled = true;
+        startBtn.style.opacity = '0.6';
+        sensorDot.className = 'status-dot connected';
+        sensorStatus.textContent = '采集中...';
+        dataPanel.classList.remove('hidden');
+        hideError();
+      }
+
+      valAlpha.textContent = (alpha ?? 0).toFixed(1) + '°';
+      valBeta.textContent = (beta ?? 0).toFixed(1) + '°';
+      valGamma.textContent = (gamma ?? 0).toFixed(1) + '°';
+
+      // 帧率计算
+      frameCount++;
+      const nowPerf = performance.now();
+      if (nowPerf - lastFpsTime >= 1000) {
+        valFps.textContent = frameCount + ' fps';
+        frameCount = 0;
+        lastFpsTime = nowPerf;
+      }
+
+      const now = performance.now();
+      if (ws && ws.readyState === WebSocket.OPEN && now - lastSend >= SEND_INTERVAL) {
+        lastSend = now;
+        ws.send(JSON.stringify({ alpha: alpha ?? 0, beta: beta ?? 0, gamma: gamma ?? 0 }));
+      }
+    }
+
+    function onMotion(event) {
+      // 预留：后续可加入加速度数据用于增强识别
+    }
+
+    startBtn.addEventListener('click', startSensors);
+
+    // ── 页面加载时检测环境 ─────────────
+    window.addEventListener('load', () => {
+      const ua = navigator.userAgent;
+      const isIOS = /iPad|iPhone|iPod/.test(ua);
+      const isWechat = /MicroMessenger/i.test(ua);
+      const isQQ = /QQ\//i.test(ua);
+      const isHTTPS = location.protocol === 'https:';
+      const isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+      if (isIOS && !isHTTPS && !isLocalhost) {
+        showHint('⚠️ iOS 要求 HTTPS 才能访问陀螺仪。建议使用 mkcert 生成本地证书，或通过 localhost 访问。');
+      }
+
+      if (isWechat) {
+        showError('微信内置浏览器不支持陀螺仪 API，请点击右上角「⋮」→「在浏览器打开」，用 Chrome 或系统浏览器访问。');
+        startBtn.textContent = '请用浏览器打开';
+        return;
+      }
+      if (isQQ) {
+        showError('QQ 浏览器内核不支持陀螺仪 API，请用 Chrome 或系统自带浏览器访问。');
+        startBtn.textContent = '请换浏览器';
+        return;
+      }
+
+      // 只有完全不存在 API 才禁用按钮
+      if (typeof DeviceOrientationEvent === 'undefined') {
+        showError('当前浏览器不支持 DeviceOrientation API。建议换用 Chrome / Edge / Firefox 访问。');
+        startBtn.textContent = '浏览器不支持';
+      } else {
+        // API 存在，但事件可能不触发数据（常见于非 HTTPS 的 Chrome 90+）
+        if (!isHTTPS && !isLocalhost) {
+          showHint('提示：若开启后无数据，可能是浏览器限制了非 HTTPS 页面的传感器访问。可尝试用 Chrome 并访问 chrome://flags 开启 Generic Sensor。');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
